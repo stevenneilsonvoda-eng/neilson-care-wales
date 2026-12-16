@@ -4,6 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.graphics.*;
 import android.os.Bundle;
+import android.net.Uri;
+import android.provider.MediaStore;
+import java.io.File;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
@@ -13,7 +16,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Neilson Care Wales v1.0.0
+ * Neilson Care Wales v1.3.0
  * Wales childminder compliance records. Offline-first: no INTERNET permission,
  * all records stay in app-private storage on the childminder's device.
  * Aligned to: Child Minding and Day Care (Wales) Regulations 2010 Reg 30/Schedule 3,
@@ -23,7 +26,8 @@ import java.util.*;
  */
 public class MainActivity extends Activity {
     SharedPreferences prefs;
-    JSONArray children, register, diary, incidents, audit;
+    JSONArray children, register, diary, incidents, audit, observations, invoices, expenses, visitors, photos;
+    String pendingPhotoFile="", pendingPhotoChildId="", pendingPhotoChildName="";
     JSONObject setting, policies;
     LinearLayout root, content;
     String tab = "Home";
@@ -47,15 +51,20 @@ public class MainActivity extends Activity {
             diary = new JSONArray(prefs.getString("diary","[]"));
             incidents = new JSONArray(prefs.getString("incidents","[]"));
             audit = new JSONArray(prefs.getString("audit","[]"));
+            observations = new JSONArray(prefs.getString("observations","[]"));
+            invoices = new JSONArray(prefs.getString("invoices","[]"));
+            expenses = new JSONArray(prefs.getString("expenses","[]"));
+            visitors = new JSONArray(prefs.getString("visitors","[]"));
+            photos = new JSONArray(prefs.getString("photos","[]"));
             setting = new JSONObject(prefs.getString("setting","{}"));
             policies = new JSONObject(prefs.getString("policies","{}"));
             welsh = prefs.getBoolean("welsh", false);
-        }catch(Exception e){ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); setting=new JSONObject(); policies=new JSONObject(); }
+        }catch(Exception e){ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); setting=new JSONObject(); policies=new JSONObject(); }
     }
     void save(){
         prefs.edit().putString("children",children.toString()).putString("register",register.toString())
             .putString("diary",diary.toString()).putString("incidents",incidents.toString())
-            .putString("audit",audit.toString()).putString("setting",setting.toString())
+            .putString("audit",audit.toString()).putString("observations",observations.toString()).putString("invoices",invoices.toString()).putString("expenses",expenses.toString()).putString("visitors",visitors.toString()).putString("photos",photos.toString()).putString("setting",setting.toString())
             .putString("policies",policies.toString()).putBoolean("welsh",welsh).apply();
     }
     void log(String action){ try{ JSONObject o=new JSONObject(); o.put("at",df.format(new Date())); o.put("action",action); audit.put(o); }catch(Exception ignored){} save(); }
@@ -78,14 +87,14 @@ public class MainActivity extends Activity {
         root.addView(head);
         HorizontalScrollView hs=new HorizontalScrollView(this);
         LinearLayout tabs=new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); tabs.setPadding(10,10,10,10);
-        String[][] names={{"Home",t("Home","Hafan")},{"Register",t("Register","Cofrestr")},{"Children",t("Children","Plant")},{"Diary",t("Diary","Dyddiadur")},{"Incidents",t("Incidents","Digwyddiadau")},{"Compliance",t("Compliance","Cydymffurfio")},{"Export",t("CIW Export","Allforio AGC")}};
+        String[][] names={{"Home",t("Home","Hafan")},{"Register",t("Register","Cofrestr")},{"Children",t("Children","Plant")},{"Diary",t("Diary","Dyddiadur")},{"Learning",t("Learning","Dysgu")},{"Photos",t("Photos","Lluniau")},{"Money",t("Money","Arian")},{"Reports",t("Reports","Adroddiadau")},{"Incidents",t("Incidents","Digwyddiadau")},{"Compliance",t("Compliance","Cydymffurfio")},{"Export",t("CIW Export","Allforio AGC")}};
         for(String[] n:names){ Button b=new Button(this); b.setText(n[1]); b.setAllCaps(false); b.setTextColor(tab.equals(n[0])?Color.WHITE:DARK); b.setBackgroundColor(tab.equals(n[0])?TEAL:Color.rgb(220,232,232)); final String key=n[0]; b.setOnClickListener(v->{tab=key; shell();}); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.setMargins(5,0,5,0); b.setLayoutParams(p); tabs.addView(b); }
         hs.addView(tabs); root.addView(hs);
         ScrollView sv=new ScrollView(this); content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(24,12,24,40); sv.addView(content);
         root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
         if(tab.equals("Home")) home(); else if(tab.equals("Register")) registerTab(); else if(tab.equals("Children")) childrenTab();
-        else if(tab.equals("Diary")) diaryTab(); else if(tab.equals("Incidents")) incidentsTab(); else if(tab.equals("Compliance")) complianceTab(); else exportTab();
+        else if(tab.equals("Diary")) diaryTab(); else if(tab.equals("Learning")) learningTab(); else if(tab.equals("Photos")) photosTab(); else if(tab.equals("Money")) moneyTab(); else if(tab.equals("Reports")) reportsTab(); else if(tab.equals("Incidents")) incidentsTab(); else if(tab.equals("Compliance")) complianceTab(); else exportTab();
     }
 
     void showSetPin(){
@@ -123,7 +132,11 @@ public class MainActivity extends Activity {
         EditText addr=field("Setting address",setting.optString("address")); s.addView(addr);
         EditText phone=field("Setting phone",setting.optString("phone")); s.addView(phone);
         EditText ciw=field("CIW registration number",setting.optString("ciw")); s.addView(ciw);
-        s.addView(btn(t("Save setting","Cadw"),v->{ try{ setting.put("name",name.getText().toString().trim()); setting.put("address",addr.getText().toString().trim()); setting.put("phone",phone.getText().toString().trim()); setting.put("ciw",ciw.getText().toString().trim()); }catch(Exception ignored){} log("Setting details saved"); toast("Saved"); shell(); }));
+        EditText dbs=field("DBS certificate date / Update Service renewal (YYYY-MM-DD)",setting.optString("dbs")); s.addView(dbs);
+        EditText firstAid=field("Paediatric first aid expiry (YYYY-MM-DD)",setting.optString("firstAid")); s.addView(firstAid);
+        EditText safeTrain=field("Safeguarding training expiry (YYYY-MM-DD)",setting.optString("safeTrain")); s.addView(safeTrain);
+        String expiryWarn=expiryWarnings(); if(!expiryWarn.isEmpty()) s.addView(tv(expiryWarn,15,RED,true));
+        s.addView(btn(t("Save setting","Cadw"),v->{ try{ setting.put("name",name.getText().toString().trim()); setting.put("address",addr.getText().toString().trim()); setting.put("phone",phone.getText().toString().trim()); setting.put("ciw",ciw.getText().toString().trim()); setting.put("dbs",dbs.getText().toString().trim()); setting.put("firstAid",firstAid.getText().toString().trim()); setting.put("safeTrain",safeTrain.getText().toString().trim()); }catch(Exception ignored){} log("Setting details saved"); toast("Saved"); shell(); }));
         content.addView(s);
         content.addView(btn2(welsh?"Switch to English":"Newid i Gymraeg (main headings)",v->{ welsh=!welsh; save(); shell(); }));
         content.addView(btn2(t("Lock app","Cloi"),v->showPin()));
@@ -230,6 +243,14 @@ public class MainActivity extends Activity {
             x.addView(tv("In: "+r.optString("in")+" by "+r.optString("adultIn")+"\nOut: "+(r.optString("out").isEmpty()?"—":r.optString("out")+" to "+r.optString("adultOut"))+"\nLooked after by: "+r.optString("carer"),15,DARK,false)); content.addView(x);
         }
         if(!any) content.addView(tv("No attendance recorded today.",15,DARK,false));
+        LinearLayout vb=card(); vb.addView(tv("Visitor book",19,DARK,true));
+        EditText vname=field("Visitor name",""); vb.addView(vname);
+        EditText vreason=field("Reason for visit / organisation",""); vb.addView(vreason);
+        vb.addView(btn("Sign visitor IN",v->{ if(vname.getText().toString().trim().isEmpty()){toast("Visitor name required");return;} try{ JSONObject o=new JSONObject(); o.put("name",vname.getText().toString().trim()); o.put("reason",vreason.getText().toString().trim()); o.put("in",df.format(new Date())); o.put("out",""); visitors.put(o);}catch(Exception ignored){} log("Visitor in: "+vname.getText().toString().trim()); shell(); }));
+        vb.addView(btn2("Sign latest visitor OUT",v->{ for(int i=visitors.length()-1;i>=0;i--){ JSONObject o=visitors.optJSONObject(i); if(o!=null&&o.optString("out").isEmpty()){ try{o.put("out",df.format(new Date()));}catch(Exception ignored){} log("Visitor out: "+o.optString("name")); shell(); return; } } toast("No visitor signed in"); }));
+        String todayV=dayf.format(new Date());
+        for(int i=visitors.length()-1;i>=0;i--){ JSONObject o=visitors.optJSONObject(i); if(o!=null&&o.optString("in").startsWith(todayV)) vb.addView(tv(o.optString("name")+" — "+o.optString("reason")+"\nIn "+o.optString("in")+"  Out "+(o.optString("out").isEmpty()?"(present)":o.optString("out")),14,DARK,false)); }
+        content.addView(vb);
         content.addView(tv("Ratios: check your CIW registration conditions and the June 2026 National Minimum Standards for your exact age ratios and assistant rules before accepting extra children. This app counts attendance; it does not certify ratios.",14,AMBER,true));
     }
     void doSignOut(JSONObject k,String who){ String today=dayf.format(new Date());
@@ -318,6 +339,10 @@ public class MainActivity extends Activity {
         for(int i=0;i<diary.length();i++){ JSONObject d=diary.optJSONObject(i); if(d==null)continue; sb.append("- ").append(d.optString("at")).append(" ").append(d.optString("childName")).append(" ").append(d.optString("type")).append(": ").append(d.optString("note")).append("\n"); }
         sb.append("\nACCIDENTS / MEDICATION / SAFEGUARDING / COMPLAINTS\n");
         for(int i=0;i<incidents.length();i++){ JSONObject d=incidents.optJSONObject(i); if(d==null)continue; sb.append("- ").append(d.optString("at")).append(" ").append(d.optString("childName")).append(" ").append(d.optString("type")).append(": ").append(d.optString("note")).append(" | Parent notified ").append(yn(d.optBoolean("parentNotified"))).append(" | Referred ").append(yn(d.optBoolean("referred"))).append("\n"); }
+        sb.append("\nLEARNING OBSERVATIONS (ECPLC)\n");
+        for(int i=0;i<observations.length();i++){ JSONObject o=observations.optJSONObject(i); if(o==null)continue; sb.append("- ").append(o.optString("at")).append(" ").append(o.optString("childName")).append(" ").append(o.optString("pathway")).append(": ").append(o.optString("observation")).append(" | Next: ").append(o.optString("nextSteps")).append("\n"); }
+        sb.append("\nVISITOR BOOK\n");
+        for(int i=0;i<visitors.length();i++){ JSONObject o=visitors.optJSONObject(i); if(o==null)continue; sb.append("- ").append(o.optString("name")).append(" ").append(o.optString("reason")).append(" in ").append(o.optString("in")).append(" out ").append(o.optString("out")).append("\n"); }
         sb.append("\nPOLICIES & ANNUAL DUTIES\n");
         Iterator<String> keys=policies.keys(); while(keys.hasNext()){ String key=keys.next(); if(key.contains("|")) continue; sb.append("- ").append(key).append(": ").append(policies.optBoolean(key)?"in place ("+policies.optString(key+"|date")+")":"NOT marked").append("\n"); }
         sb.append("\nAUDIT LOG\n");
@@ -331,6 +356,228 @@ public class MainActivity extends Activity {
         content.addView(btn("Share / print CIW export",v->shareText("CIW records export — "+setting.optString("name"),ciwReport())));
         LinearLayout c=card(); c.addView(tv("Preview",17,DARK,true)); TextView pre=tv(ciwReport(),12,DARK,false); pre.setTypeface(Typeface.MONOSPACE); c.addView(pre); content.addView(c);
         content.addView(btn2("Add demo child (for testing only)",v->{ try{ JSONObject k=new JSONObject(); k.put("id",UUID.randomUUID().toString()); k.put("name","Demo Child"); k.put("dob","2023-05-01"); k.put("sex","Female"); k.put("address","1 Demo Street, Barry"); k.put("parentName","Demo Parent"); k.put("parentAddress","1 Demo Street, Barry"); k.put("parentPhone","07000000000"); k.put("gp","Demo GP Surgery, Barry"); k.put("allergies","None"); k.put("dietary","None"); k.put("health","None"); k.put("collectors","Demo Grandparent"); k.put("consentPhoto",true); k.put("consentDisplay",false); k.put("consentSocial",false); k.put("consentOutings",true); k.put("consentMedical",true); k.put("consentsRecordedAt",df.format(new Date())); children.put(k);}catch(Exception ignored){} log("Demo child added"); shell(); }));
-        content.addView(btn2("Erase ALL records on this device",v->confirm("Erase ALL children, register, diary, incidents and audit records? This cannot be undone and may breach retention duties.",()->{ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); policies=new JSONObject(); save(); toast("All records erased"); shell(); })));
+        content.addView(btn2("Erase ALL records on this device",v->confirm("Erase ALL children, register, diary, incidents and audit records? This cannot be undone and may breach retention duties.",()->{ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); policies=new JSONObject(); save(); toast("All records erased"); shell(); })));
     }
+
+    String expiryWarnings(){
+        StringBuilder sb=new StringBuilder();
+        String[][] f={{"dbs","DBS / Update Service"},{"firstAid","Paediatric first aid"},{"safeTrain","Safeguarding training"}};
+        for(String[] x:f){ String d=setting.optString(x[0]); if(d.isEmpty()){ sb.append("⚠ ").append(x[1]).append(" date not recorded.\n"); continue; }
+            try{ Date exp=dayf.parse(d); long days=(exp.getTime()-System.currentTimeMillis())/86400000L;
+                if(days<0) sb.append("⛔ ").append(x[1]).append(" EXPIRED ").append(d).append(".\n");
+                else if(days<60) sb.append("⚠ ").append(x[1]).append(" expires ").append(d).append(" (").append(days).append(" days).\n");
+            }catch(Exception e){ sb.append("⚠ ").append(x[1]).append(" date not YYYY-MM-DD.\n"); } }
+        return sb.toString().trim();
+    }
+    double num(EditText e){ try{ return Double.parseDouble(e.getText().toString().trim()); }catch(Exception ex){ return 0; } }
+    String money(double v){ return String.format(Locale.UK,"£%.2f",v); }
+
+    // ---------- Learning journal (ECPLC pathways) ----------
+    void learningTab(){
+        if(children.length()==0){ content.addView(tv("Add a child first (Children tab).",16,DARK,false)); return; }
+        LinearLayout c=card(); c.addView(tv("Learning journal — ECPLC developmental pathways",19,DARK,true));
+        c.addView(tv("Wales pathways: Belonging, Communication, Exploration, Physical development, Well-being. Observe, assess, plan next steps.",14,DARK,false));
+        Spinner sp=childSpinner(); c.addView(sp);
+        Spinner pathway=new Spinner(this); pathway.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Belonging","Communication","Exploration","Physical development","Well-being"})); c.addView(pathway);
+        EditText obs=field("Observation: what did the child do/say?",""); c.addView(obs);
+        EditText assess=field("Assessment: what does this show about their development?",""); c.addView(assess);
+        EditText next=field("Next steps / planned experience",""); c.addView(next);
+        CheckBox photo=check("Photo taken for parent feed (consent required)",false); c.addView(photo);
+        CheckBox wow=check("Wow moment",false); c.addView(wow);
+        c.addView(btn("Save observation",v->{ JSONObject k=selectedChild(sp); if(k==null)return;
+            if(obs.getText().toString().trim().isEmpty()){toast("Write the observation");return;}
+            if(photo.isChecked()&&!k.optBoolean("consentPhoto")){toast("BLOCKED: no parent-feed photo consent for this child");return;}
+            try{ JSONObject o=new JSONObject(); o.put("childId",k.optString("id")); o.put("childName",k.optString("name")); o.put("pathway",String.valueOf(pathway.getSelectedItem())); o.put("observation",obs.getText().toString().trim()); o.put("assessment",assess.getText().toString().trim()); o.put("nextSteps",next.getText().toString().trim()); o.put("photo",photo.isChecked()); o.put("wow",wow.isChecked()); o.put("at",df.format(new Date())); observations.put(o);}catch(Exception ignored){}
+            log("Observation: "+k.optString("name")+" "+pathway.getSelectedItem()); shell();
+        }));
+        content.addView(c);
+        // coverage per child
+        String[] paths={"Belonging","Communication","Exploration","Physical development","Well-being"};
+        for(int i=0;i<children.length();i++){ JSONObject k=children.optJSONObject(i); if(k==null)continue;
+            LinearLayout x=card(); x.addView(tv(k.optString("name")+" — pathway coverage",17,DARK,true));
+            for(String pa:paths){ int n=0; for(int j=0;j<observations.length();j++){ JSONObject o=observations.optJSONObject(j); if(o!=null&&o.optString("childId").equals(k.optString("id"))&&o.optString("pathway").equals(pa)) n++; }
+                x.addView(tv(pa+": "+n+(n==0?"  ⚠ no observations yet":""),15,n==0?AMBER:DARK,n==0)); }
+            final JSONObject kk=k;
+            x.addView(btn2("Share progress report with parent",v->shareText("Progress report — "+kk.optString("name"),progressReport(kk))));
+            content.addView(x);
+        }
+        content.addView(tv("Recent observations",19,DARK,true));
+        for(int i=observations.length()-1;i>=0 && i>=observations.length()-20;i--){ JSONObject o=observations.optJSONObject(i); if(o==null)continue;
+            LinearLayout x=card(); x.addView(tv((o.optBoolean("wow")?"★ ":"")+o.optString("childName")+" — "+o.optString("pathway"),16,DARK,true));
+            x.addView(tv(o.optString("at")+"\n"+o.optString("observation")+"\nAssessment: "+o.optString("assessment")+"\nNext steps: "+o.optString("nextSteps")+(o.optBoolean("photo")?"\nPhoto taken (consent recorded)":""),15,DARK,false)); content.addView(x); }
+    }
+    String progressReport(JSONObject k){
+        StringBuilder sb=new StringBuilder();
+        sb.append("Learning progress report — ").append(k.optString("name")).append("\nSetting: ").append(setting.optString("name")).append("\nGenerated: ").append(df.format(new Date())).append("\n\n");
+        String[] paths={"Belonging","Communication","Exploration","Physical development","Well-being"};
+        for(String pa:paths){ sb.append(pa.toUpperCase(Locale.UK)).append("\n"); boolean any=false;
+            for(int i=0;i<observations.length();i++){ JSONObject o=observations.optJSONObject(i); if(o!=null&&o.optString("childId").equals(k.optString("id"))&&o.optString("pathway").equals(pa)){ any=true; sb.append("- ").append(o.optString("at")).append(" ").append(o.optString("observation")).append(" | Assessment: ").append(o.optString("assessment")).append(" | Next: ").append(o.optString("nextSteps")).append("\n"); } }
+            if(!any) sb.append("- No observations recorded yet.\n"); sb.append("\n"); }
+        sb.append("Framework: Early Childhood Play, Learning and Care (ECPLC) developmental pathways, Wales.");
+        return sb.toString();
+    }
+
+    // ---------- Money ----------
+    void moneyTab(){
+        if(children.length()==0){ content.addView(tv("Add a child first (Children tab).",16,DARK,false)); return; }
+        LinearLayout c=card(); c.addView(tv("Invoice",19,DARK,true));
+        Spinner sp=childSpinner(); c.addView(sp);
+        EditText period=field("Period (e.g. December 2026)",""); c.addView(period);
+        EditText hours=field("Total hours attended",""); hours.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL); c.addView(hours);
+        EditText funded=field("Funded hours (Childcare Offer / Flying Start)","0"); funded.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL); c.addView(funded);
+        EditText rate=field("Hourly rate £",""); rate.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL); c.addView(rate);
+        EditText extras=field("Extras £ (meals, trips)","0"); extras.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL); c.addView(extras);
+        c.addView(btn("Create invoice",v->{ JSONObject k=selectedChild(sp); if(k==null)return;
+            double h=num(hours), f=Math.min(num(funded),h), r=num(rate), ex=num(extras); double total=Math.max(0,(h-f))*r+ex;
+            try{ JSONObject o=new JSONObject(); o.put("childId",k.optString("id")); o.put("childName",k.optString("name")); o.put("parentName",k.optString("parentName")); o.put("period",period.getText().toString().trim()); o.put("hours",h); o.put("funded",f); o.put("rate",r); o.put("extras",ex); o.put("total",total); o.put("paid",false); o.put("at",df.format(new Date())); invoices.put(o);}catch(Exception ignored){}
+            log("Invoice: "+k.optString("name")+" "+money(total)); shell();
+        }));
+        content.addView(c);
+        double owed=0,paidSum=0;
+        for(int i=invoices.length()-1;i>=0;i--){ JSONObject o=invoices.optJSONObject(i); if(o==null)continue;
+            if(o.optBoolean("paid")) paidSum+=o.optDouble("total"); else owed+=o.optDouble("total");
+            LinearLayout x=card(); x.addView(tv(o.optString("childName")+" — "+o.optString("period"),16,DARK,true));
+            x.addView(tv(o.optDouble("hours")+"h, funded "+o.optDouble("funded")+"h, rate "+money(o.optDouble("rate"))+", extras "+money(o.optDouble("extras"))+"\nTotal: "+money(o.optDouble("total"))+"  "+(o.optBoolean("paid")?"✓ PAID":"● UNPAID"),15,o.optBoolean("paid")?GREEN:RED,true));
+            final JSONObject oo=o;
+            x.addView(btn2("Share invoice with parent",v->shareText("Invoice — "+oo.optString("childName")+" "+oo.optString("period"),invoiceText(oo))));
+            if(!o.optBoolean("paid")) x.addView(btn("Mark paid",v->{ try{oo.put("paid",true);}catch(Exception ignored){} log("Invoice paid: "+oo.optString("childName")); shell(); }));
+            content.addView(x);
+        }
+        LinearLayout e=card(); e.addView(tv("Expenses (for tax return)",19,DARK,true));
+        EditText ecat=field("Category (food, resources, insurance, training...)",""); e.addView(ecat);
+        EditText eamt=field("Amount £",""); eamt.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL); e.addView(eamt);
+        e.addView(btn("Add expense",v->{ try{ JSONObject o=new JSONObject(); o.put("category",ecat.getText().toString().trim()); o.put("amount",num(eamt)); o.put("at",df.format(new Date())); expenses.put(o);}catch(Exception ignored){} log("Expense added"); shell(); }));
+        double expTotal=0; for(int i=0;i<expenses.length();i++){ JSONObject o=expenses.optJSONObject(i); if(o!=null) expTotal+=o.optDouble("amount"); }
+        e.addView(tv("Invoices paid: "+money(paidSum)+"\nInvoices owed: "+money(owed)+"\nExpenses recorded: "+money(expTotal)+"\nKeep receipts. This is a record, not tax advice; check HMRC / Making Tax Digital duties.",15,DARK,false));
+        content.addView(e);
+    }
+    String invoiceText(JSONObject o){
+        return "INVOICE\nSetting: "+setting.optString("name")+"\n"+setting.optString("address")+"\n\nChild: "+o.optString("childName")+"\nParent: "+o.optString("parentName")+"\nPeriod: "+o.optString("period")+"\nHours attended: "+o.optDouble("hours")+"\nFunded hours deducted: "+o.optDouble("funded")+"\nChargeable hours: "+Math.max(0,o.optDouble("hours")-o.optDouble("funded"))+" at "+money(o.optDouble("rate"))+"\nExtras: "+money(o.optDouble("extras"))+"\nTOTAL DUE: "+money(o.optDouble("total"))+"\n\nPlease pay by the date agreed in your contract. Thank you.";
+    }
+
+    // ---------- Reports to anyone ----------
+    void reportsTab(){
+        content.addView(tv("Send a report to whoever needs it",20,DARK,true));
+        content.addView(tv("Pick the report, then share by email, WhatsApp or print. Only send a child's report to their parent or a professional with a lawful reason and, where needed, parental consent. Council returns here are anonymised counts only.",14,AMBER,true));
+        content.addView(btn("CIW inspection export (all records)",v->shareText("CIW records export — "+setting.optString("name"),ciwReport())));
+        content.addView(tv("Government \u2192 parents: notices she must give families",18,DARK,true));
+        content.addView(btn2("Parent notice: photos, phones & AI policy + consent request",v->shareText("Photo, phone and AI policy — "+setting.optString("name"),photoPolicyNotice())));
+        content.addView(btn2("Parent notice: safeguarding, complaints & CIW information",v->shareText("Safeguarding and complaints information — "+setting.optString("name"),safeguardingNotice())));
+        content.addView(btn2("Parent notice: funded childcare (Childcare Offer / Flying Start)",v->shareText("Funded childcare information — "+setting.optString("name"),fundingNotice())));
+        content.addView(tv("Childminder \u2192 government: CIW and council returns",18,DARK,true));
+        content.addView(btn("Council / Family Information Service vacancy return (anonymised)",v->shareText("Childminder vacancy return — "+setting.optString("name"),councilReturn())));
+        if(children.length()>0){
+            LinearLayout c=card(); c.addView(tv("Per-child reports",18,DARK,true));
+            Spinner sp=childSpinner(); c.addView(sp);
+            c.addView(btn2("Parent daily summary",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Daily summary — "+k.optString("name"),parentSummary(k)); }));
+            c.addView(btn2("Parent progress report (ECPLC)",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Progress report — "+k.optString("name"),progressReport(k)); }));
+            c.addView(btn2("School / nursery transition report",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Transition report — "+k.optString("name"),transitionReport(k)); }));
+            c.addView(btn2("Health visitor / professional summary",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Professional summary — "+k.optString("name"),healthReport(k)); }));
+            content.addView(c);
+        }
+    }
+    String councilReturn(){
+        return "CHILDMINDER VACANCY RETURN (anonymised — no child-level data)\nSetting: "+setting.optString("name")+"\nAddress area: "+setting.optString("address")+"\nPhone: "+setting.optString("phone")+"\nCIW registration: "+setting.optString("ciw")+"\nChildren currently on roll: "+children.length()+"\nChildren present today: "+presentCount()+"\nGenerated: "+df.format(new Date())+"\n\nUpdate your Dewis Cymru / Childcare Information Wales listing at least every 6 months so families can find you.";
+    }
+    String transitionReport(JSONObject k){
+        StringBuilder sb=new StringBuilder();
+        sb.append("TRANSITION REPORT\nChild: ").append(k.optString("name")).append("\nDOB: ").append(k.optString("dob")).append("\nFrom: ").append(setting.optString("name")).append(" (registered childminder, CIW ").append(setting.optString("ciw")).append(")\nParent: ").append(k.optString("parentName")).append(" ").append(k.optString("parentPhone")).append("\nAllergies: ").append(k.optString("allergies")).append(" | Dietary: ").append(k.optString("dietary")).append(" | Health: ").append(k.optString("health")).append("\n\n");
+        sb.append(progressReport(k));
+        sb.append("\n\nShared with parental consent for transition purposes.");
+        return sb.toString();
+    }
+    String healthReport(JSONObject k){
+        StringBuilder sb=new StringBuilder();
+        sb.append("PROFESSIONAL SUMMARY\nChild: ").append(k.optString("name")).append("\nDOB: ").append(k.optString("dob")).append("\nGP: ").append(k.optString("gp")).append("\nAllergies: ").append(k.optString("allergies")).append(" | Dietary: ").append(k.optString("dietary")).append(" | Health: ").append(k.optString("health")).append("\nSetting: ").append(setting.optString("name")).append("\n\nRecent incidents:\n");
+        boolean any=false;
+        for(int i=0;i<incidents.length();i++){ JSONObject d=incidents.optJSONObject(i); if(d!=null&&d.optString("childId").equals(k.optString("id"))){ any=true; sb.append("- ").append(d.optString("at")).append(" ").append(d.optString("type")).append(": ").append(d.optString("note")).append("\n"); } }
+        if(!any) sb.append("- None recorded.\n");
+        sb.append("\n").append(progressReport(k));
+        return sb.toString();
+    }
+
+
+    // ---------- In-app photos: consent-gated, app-private, never gallery ----------
+    Uri photoUri(String name){ return Uri.parse("content://dev.neilsoncare.wales.files/"+name); }
+    void takePhoto(JSONObject k){
+        if(!k.optBoolean("consentPhoto")){ toast("BLOCKED: no written parent-feed photo consent recorded for "+k.optString("name")+". Camera will not open."); log("Photo blocked (no consent): "+k.optString("name")); return; }
+        try{
+            File dir=new File(getFilesDir(),"photos"); if(!dir.exists()) dir.mkdirs();
+            String name="photo_"+System.currentTimeMillis()+".jpg";
+            pendingPhotoFile=name; pendingPhotoChildId=k.optString("id"); pendingPhotoChildName=k.optString("name");
+            Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT,photoUri(name));
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i,42);
+        }catch(Exception e){ toast("No camera app available on this device"); }
+    }
+    @Override protected void onActivityResult(int req,int res,Intent data){
+        super.onActivityResult(req,res,data);
+        if(req==42){
+            File f=new File(new File(getFilesDir(),"photos"),pendingPhotoFile);
+            if(res==RESULT_OK && f.exists() && f.length()>0){
+                try{ JSONObject o=new JSONObject(); o.put("file",pendingPhotoFile); o.put("childId",pendingPhotoChildId); o.put("childName",pendingPhotoChildName); o.put("at",df.format(new Date())); o.put("shared",false); photos.put(o);}catch(Exception ignored){}
+                log("Photo taken in-app for "+pendingPhotoChildName+" (consent recorded, stored app-private)");
+                toast("Photo saved inside the app only — not in the phone gallery");
+            } else { if(f.exists()) f.delete(); toast("Photo cancelled"); }
+            tab="Photos"; shell();
+        }
+    }
+    void photosTab(){
+        content.addView(tv("Photos — taken inside the app",20,DARK,true));
+        content.addView(tv("How she is covered:\n• Camera only opens if written parent-feed photo consent is recorded for that child. No consent = blocked.\n• Photos are stored in app-private storage. They do NOT go into the phone gallery, Google Photos or any AI tool.\n• Every photo is audit-logged with child, date and time.\n• Share sends the photo only where she chooses (e.g. that child's parent). Group photos: only share if every identifiable child has consent for that use.\n• Delete from here when no longer needed. Keep the phone locked; this app has no internet access.",15,DARK,false));
+        if(children.length()==0){ content.addView(tv("Add a child and record consents first (Children tab).",16,DARK,false)); return; }
+        LinearLayout c=card(); Spinner sp=childSpinner(); c.addView(sp);
+        c.addView(btn("📷 Take photo for this child",v->{ JSONObject k=selectedChild(sp); if(k!=null) takePhoto(k); }));
+        content.addView(c);
+        for(int i=photos.length()-1;i>=0;i--){ JSONObject o=photos.optJSONObject(i); if(o==null)continue;
+            LinearLayout x=card(); x.addView(tv(o.optString("childName"),16,DARK,true));
+            x.addView(tv(o.optString("at")+(o.optBoolean("shared")?"  •  shared":"  •  not shared yet"),14,DARK,false));
+            final JSONObject oo=o;
+            x.addView(btn2("Share to parent / chosen app",v->{
+                JSONObject k=childById(oo.optString("childId"));
+                if(k!=null && !k.optBoolean("consentPhoto")){ toast("BLOCKED: consent has been withdrawn for this child"); return; }
+                Intent si=new Intent(Intent.ACTION_SEND); si.setType("image/jpeg");
+                si.putExtra(Intent.EXTRA_STREAM,photoUri(oo.optString("file")));
+                si.putExtra(Intent.EXTRA_TEXT,"Photo of "+oo.optString("childName")+" — "+oo.optString("at"));
+                si.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try{ oo.put("shared",true);}catch(Exception ignored){}
+                log("Photo shared: "+oo.optString("childName")); save();
+                startActivity(Intent.createChooser(si,"Share photo"));
+            }));
+            x.addView(btn2("Delete photo permanently",v->confirm("Delete this photo permanently from the app?",()->{
+                new File(new File(getFilesDir(),"photos"),oo.optString("file")).delete();
+                JSONArray n=new JSONArray(); for(int j=0;j<photos.length();j++){ JSONObject y=photos.optJSONObject(j); if(y!=null&&!y.optString("file").equals(oo.optString("file"))) n.put(y); } photos=n;
+                log("Photo deleted: "+oo.optString("childName")); shell();
+            })));
+            content.addView(x);
+        }
+        if(photos.length()==0) content.addView(tv("No photos yet.",15,DARK,false));
+    }
+
+
+    String photoPolicyNotice(){
+        return "PHOTOS, MOBILE PHONES AND AI — PARENT NOTICE\nSetting: "+setting.optString("name")+" (CIW "+setting.optString("ciw")+")\n\n"
+        +"Dear parent/carer,\n\nTo protect your child, this setting follows these rules:\n"
+        +"1. Photos of children are taken only inside the setting app, only where you have given specific written consent, and are stored privately in the app — not in a personal phone gallery.\n"
+        +"2. Personal mobile phones are kept secured away while children are being cared for, wherever possible.\n"
+        +"3. Identifiable photos or details of your child are never uploaded to AI tools.\n"
+        +"4. Photos are shared only with you (and, for group photos, only where every identifiable child has consent for that use), and deleted when no longer needed.\n"
+        +"5. You may withdraw consent at any time; sharing stops immediately.\n\n"
+        +"Please reply confirming which consents you give: parent-feed photos / setting display / social media / outings / emergency medical treatment.\n\n"
+        +"Note: new Department for Education guidance on phones, photos and AI (December 2026) applies to England. Wales settings follow Care Inspectorate Wales and the National Minimum Standards; this setting adopts the same good practice voluntarily.";
+    }
+    String safeguardingNotice(){
+        return "SAFEGUARDING, COMPLAINTS AND CIW — PARENT INFORMATION\nSetting: "+setting.optString("name")+"\nAddress: "+setting.optString("address")+"\nPhone: "+setting.optString("phone")+"\nCIW registration: "+setting.optString("ciw")+"\n\n"
+        +"Safeguarding: if we are worried about a child's safety we follow the Wales Safeguarding Procedures and may share information with children's services or the police without consent where a child may be at risk. In an emergency call 999.\n\n"
+        +"Complaints: please raise concerns with the childminder first. If unresolved, you may complain to Care Inspectorate Wales (CIW), the regulator for childcare in Wales, via ciw@gov.wales or 0300 7900 126. Complaints are recorded and outcomes shared with you.\n\n"
+        +"Records: we keep records required by the Child Minding and Day Care (Wales) Regulations 2010, share your child's records with you (unless welfare would be at risk), keep them secure and retain them at least 3 years after your child last attends.";
+    }
+    String fundingNotice(){
+        return "FUNDED CHILDCARE — PARENT INFORMATION\nSetting: "+setting.optString("name")+"\n\n"
+        +"Childcare Offer for Wales: eligible working parents of 3-4 year olds can get up to 30 hours a week of funded early education and childcare for 48 weeks a year. Apply through your local authority / Welsh Government Childcare Offer service.\n\n"
+        +"Flying Start: free part-time childcare for 2-3 year olds in Flying Start areas, arranged through your local authority.\n\n"
+        +"Funded hours are deducted on your invoice in this app so you can see chargeable hours clearly. Ask the childminder if you think you may be eligible; eligibility is decided by the local authority, not the setting.";
+    }
+
 }

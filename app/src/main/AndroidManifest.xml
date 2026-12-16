@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.neilsoncare.wales" android:versionCode="1" android:versionName="1.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.neilsoncare.wales" android:versionCode="4" android:versionName="1.3.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <!-- No INTERNET permission by design: child records stay on the childminder's device in v1. -->
     <application android:label="Neilson Care Wales" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
@@ -9,5 +9,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+    <provider android:name=".PhotoProvider" android:authorities="dev.neilsoncare.wales.files" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>
