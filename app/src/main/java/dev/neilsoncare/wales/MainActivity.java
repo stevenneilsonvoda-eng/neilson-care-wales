@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.net.Uri;
 import android.provider.MediaStore;
 import java.io.File;
+import android.graphics.BitmapFactory;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
@@ -17,7 +18,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Neilson Care Wales v2.0.0
+ * Neilson Care Wales v3.1.0
  * Wales childminder compliance records. Offline-first: no INTERNET permission,
  * all records stay in app-private storage on the childminder's device.
  * Aligned to: Child Minding and Day Care (Wales) Regulations 2010 Reg 30/Schedule 3,
@@ -81,19 +82,68 @@ public class MainActivity extends Activity {
     LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setBackground(round(Color.WHITE,Color.rgb(225,235,235),32)); c.setElevation(4); c.setPadding(30,24,30,24); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,10,0,10); c.setLayoutParams(p); return c; }
     void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
+
+    int GREY(){ return Color.rgb(100,120,125); }
+    View avatar(String name,int size){
+        TextView a=new TextView(this); String init="?";
+        if(name!=null&&!name.trim().isEmpty()){ String[] parts=name.trim().split(" "); init=String.valueOf(parts[0].charAt(0)).toUpperCase(Locale.UK); if(parts.length>1) init+=String.valueOf(parts[parts.length-1].charAt(0)).toUpperCase(Locale.UK); }
+        int[] cols={Color.rgb(0,105,110),Color.rgb(230,126,34),Color.rgb(142,68,173),Color.rgb(39,174,96),Color.rgb(192,57,43),Color.rgb(41,128,185)};
+        int col=cols[Math.abs((name==null?"":name).hashCode())%cols.length];
+        a.setText(init); a.setTextColor(Color.WHITE); a.setTypeface(Typeface.DEFAULT_BOLD); a.setTextSize(size/3); a.setGravity(android.view.Gravity.CENTER);
+        GradientDrawable g=new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(col); a.setBackground(g);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(size,size); p.setMargins(0,0,20,0); a.setLayoutParams(p); return a;
+    }
+    LinearLayout statTile(String big,String small,int col){
+        LinearLayout t=new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setGravity(android.view.Gravity.CENTER);
+        t.setBackground(round(Color.WHITE,Color.rgb(225,235,235),32)); t.setElevation(3); t.setPadding(16,22,16,22);
+        TextView b=tv(big,30,col,true); b.setGravity(android.view.Gravity.CENTER); b.setPadding(0,0,0,0);
+        TextView sm=tv(small,13,GREY(),false); sm.setGravity(android.view.Gravity.CENTER); sm.setPadding(0,0,0,0);
+        t.addView(b); t.addView(sm); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(6,6,6,6); t.setLayoutParams(p); return t;
+    }
+    View heroRainbow(){
+        View v=new View(this){
+            @Override protected void onDraw(Canvas c){
+                super.onDraw(c); int w=getWidth(),h=getHeight();
+                Paint bg=new Paint(Paint.ANTI_ALIAS_FLAG); bg.setShader(new LinearGradient(0,0,w,h,Color.rgb(0,77,84),Color.rgb(0,150,150),Shader.TileMode.CLAMP));
+                c.drawRoundRect(new RectF(0,0,w,h),36,36,bg);
+                int[] cols={Color.rgb(255,107,107),Color.rgb(255,201,60),Color.rgb(78,205,196)};
+                Paint arc=new Paint(Paint.ANTI_ALIAS_FLAG); arc.setStyle(Paint.Style.STROKE); arc.setStrokeCap(Paint.Cap.ROUND);
+                float cx=w*0.78f, cy=h*0.92f;
+                for(int i=0;i<3;i++){ arc.setColor(cols[i]); arc.setStrokeWidth(26); float r=150-i*38; c.drawArc(new RectF(cx-r,cy-r,cx+r,cy+r),180,180,false,arc); }
+                Paint cloud=new Paint(Paint.ANTI_ALIAS_FLAG); cloud.setColor(Color.WHITE);
+                c.drawCircle(cx-150,cy-6,34,cloud); c.drawCircle(cx-112,cy-16,42,cloud); c.drawCircle(cx+150,cy-6,34,cloud); c.drawCircle(cx+112,cy-16,42,cloud);
+                Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); tp.setColor(Color.WHITE); tp.setTypeface(Typeface.DEFAULT_BOLD); tp.setTextSize(52);
+                c.drawText("Bore da!",36,78,tp);
+                tp.setTypeface(Typeface.DEFAULT); tp.setTextSize(34); tp.setColor(Color.rgb(205,235,235));
+                c.drawText("Everything for today,",36,132,tp); c.drawText("in one place.",36,178,tp);
+            }
+        };
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1,300)); return v;
+    }
     void shell(){
         root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(BG);
         LinearLayout head=new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL); GradientDrawable hg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(0,77,84),Color.rgb(0,128,128)}); head.setBackground(hg); head.setPadding(32,34,32,24);
         head.addView(tv("🌈 Neilson Care Wales",26,Color.WHITE,true));
         head.addView(tv(t("The only tool a Wales childminder needs","Yr unig offeryn sydd ei angen ar warchodwr plant yng Nghymru"),14,Color.rgb(190,220,220),false));
         root.addView(head);
-        HorizontalScrollView hs=new HorizontalScrollView(this);
-        LinearLayout tabs=new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); tabs.setPadding(10,10,10,10);
-        String[][] names={{"Home",t("Home","Hafan")},{"Register",t("Register","Cofrestr")},{"Children",t("Children","Plant")},{"Diary",t("Diary","Dyddiadur")},{"Learning",t("Learning","Dysgu")},{"Photos",t("Photos","Lluniau")},{"Money",t("Money","Arian")},{"Reports",t("Reports","Adroddiadau")},{"Incidents",t("Incidents","Digwyddiadau")},{"Compliance",t("Compliance","Cydymffurfio")},{"Export",t("CIW Export","Allforio AGC")}};
-        for(String[] n:names){ Button b=new Button(this); b.setText(n[1]); b.setAllCaps(false); b.setTextColor(tab.equals(n[0])?Color.WHITE:DARK); b.setBackground(round(tab.equals(n[0])?TEAL:Color.WHITE,Color.rgb(190,210,210),40)); b.setTextSize(16); b.setPadding(28,14,28,14); final String key=n[0]; b.setOnClickListener(v->{tab=key; shell();}); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.setMargins(5,0,5,0); b.setLayoutParams(p); tabs.addView(b); }
-        hs.addView(tabs); root.addView(hs);
-        ScrollView sv=new ScrollView(this); content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(24,12,24,40); sv.addView(content);
+        ScrollView sv=new ScrollView(this); content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(24,16,24,40); sv.addView(content);
         root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+        // secondary chips row
+        HorizontalScrollView hs=new HorizontalScrollView(this);
+        LinearLayout chips=new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL); chips.setPadding(12,6,12,6);
+        String[][] more={{"Children","Children"},{"Incidents","Incidents"},{"Compliance","Compliance"},{"Money","Money"},{"Export","CIW Export"}};
+        for(String[] n:more){ Button b=new Button(this); b.setText(n[1]); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(tab.equals(n[0])?Color.WHITE:DARK); b.setBackground(round(tab.equals(n[0])?TEAL:Color.WHITE,Color.rgb(190,210,210),40)); b.setPadding(26,10,26,10); final String key=n[0]; b.setOnClickListener(v->{tab=key; shell();}); LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-2,-2); pp.setMargins(5,0,5,0); b.setLayoutParams(pp); chips.addView(b); }
+        hs.addView(chips); root.addView(hs);
+        // bottom navigation
+        LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL); nav.setBackgroundColor(Color.WHITE); nav.setPadding(8,10,8,14); nav.setElevation(12);
+        String[][] main={{"Home","⌂","Home"},{"Register","✓","Register"},{"Photos","◎","Photos"},{"Learning","✿","Learning"},{"Reports","➤","Reports"}};
+        for(String[] n:main){ LinearLayout item=new LinearLayout(this); item.setOrientation(LinearLayout.VERTICAL); item.setGravity(android.view.Gravity.CENTER);
+            TextView ic=tv(n[1],24,tab.equals(n[0])?TEAL:GREY(),true); ic.setGravity(android.view.Gravity.CENTER); ic.setPadding(0,0,0,0);
+            TextView lb=tv(n[2],13,tab.equals(n[0])?TEAL:GREY(),tab.equals(n[0])); lb.setGravity(android.view.Gravity.CENTER); lb.setPadding(0,0,0,0);
+            if(tab.equals(n[0])) item.setBackground(round(Color.rgb(224,242,242),0,36));
+            item.addView(ic); item.addView(lb); final String key=n[0]; item.setOnClickListener(v->{tab=key; shell();});
+            item.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1)); nav.addView(item); }
+        root.addView(nav);
         setContentView(root);
         if(tab.equals("Home")) home(); else if(tab.equals("Register")) registerTab(); else if(tab.equals("Children")) childrenTab();
         else if(tab.equals("Diary")) diaryTab(); else if(tab.equals("Learning")) learningTab(); else if(tab.equals("Photos")) photosTab(); else if(tab.equals("Money")) moneyTab(); else if(tab.equals("Reports")) reportsTab(); else if(tab.equals("Incidents")) incidentsTab(); else if(tab.equals("Compliance")) complianceTab(); else exportTab();
@@ -113,6 +163,7 @@ public class MainActivity extends Activity {
         l.addView(tv("Neilson Care Wales",26,DARK,true));
         l.addView(tv("Enter PIN to open child records.",16,DARK,false));
         EditText pin=field("PIN",""); pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD); l.addView(pin);
+        l.addView(btn2("I am a parent — open parent view",v->parentView()));
         l.addView(btn("Unlock",v->{ if(hash(pin.getText().toString().trim()).equals(prefs.getString("pinHash",""))){ log("Unlocked"); shell(); } else toast("Wrong PIN"); }));
         setContentView(l);
     }
@@ -126,6 +177,12 @@ public class MainActivity extends Activity {
             st.addView(btn("➕ Add your first child",v->{tab="Children"; shell();}));
             content.addView(st);
         }
+        content.addView(heroRainbow());
+        LinearLayout stats=new LinearLayout(this); stats.setOrientation(LinearLayout.HORIZONTAL);
+        stats.addView(statTile(String.valueOf(presentCount()),"present now",TEAL));
+        stats.addView(statTile(String.valueOf(children.length()),"on roll",DARK));
+        stats.addView(statTile(String.valueOf(photos.length()),"safe photos",Color.rgb(230,126,34)));
+        content.addView(stats);
         LinearLayout q=card(); q.addView(tv("Quick actions",20,DARK,true));
         LinearLayout row1=new LinearLayout(this); row1.setOrientation(LinearLayout.HORIZONTAL);
         Button qa=btn("✅ Register",v->{tab="Register"; shell();}); qa.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
@@ -178,7 +235,12 @@ public class MainActivity extends Activity {
         if(children.length()==0){ content.addView(tv("No children yet. Add each child with parent, GP, allergy/dietary/health details and consents — these are Schedule 3 records.",16,DARK,false)); }
         for(int i=0;i<children.length();i++){ JSONObject k=children.optJSONObject(i); if(k==null) continue;
             LinearLayout c=card();
-            c.addView(tv(k.optString("name"),19,DARK,true));
+            LinearLayout hdr=new LinearLayout(this); hdr.setOrientation(LinearLayout.HORIZONTAL); hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            hdr.addView(avatar(k.optString("name"),120));
+            LinearLayout ht=new LinearLayout(this); ht.setOrientation(LinearLayout.VERTICAL);
+            ht.addView(tv(k.optString("name"),20,DARK,true));
+            ht.addView(tv("DOB "+k.optString("dob")+"  •  Photo consent: "+(k.optBoolean("consentPhoto")?"YES ✓":"NO"),14,k.optBoolean("consentPhoto")?GREEN:RED,true));
+            hdr.addView(ht); c.addView(hdr);
             c.addView(tv("DOB: "+k.optString("dob")+"  •  Sex: "+k.optString("sex")+"\nParent: "+k.optString("parentName")+"  "+k.optString("parentPhone")+"\nAllergies: "+k.optString("allergies")+"  •  Dietary: "+k.optString("dietary")+"\nHealth: "+k.optString("health")+"\nAuthorised collectors: "+k.optString("collectors")+"\nConsents — parent-feed photos: "+yn(k.optBoolean("consentPhoto"))+", display: "+yn(k.optBoolean("consentDisplay"))+", social media: "+yn(k.optBoolean("consentSocial"))+", outings: "+yn(k.optBoolean("consentOutings"))+", emergency medical: "+yn(k.optBoolean("consentMedical")),15,DARK,false));
             final JSONObject kk=k;
             c.addView(btn("Edit / consents",v->editChild(kk)));
@@ -418,7 +480,10 @@ public class MainActivity extends Activity {
         for(int i=0;i<children.length();i++){ JSONObject k=children.optJSONObject(i); if(k==null)continue;
             LinearLayout x=card(); x.addView(tv(k.optString("name")+" — pathway coverage",17,DARK,true));
             for(String pa:paths){ int n=0; for(int j=0;j<observations.length();j++){ JSONObject o=observations.optJSONObject(j); if(o!=null&&o.optString("childId").equals(k.optString("id"))&&o.optString("pathway").equals(pa)) n++; }
-                x.addView(tv(pa+": "+n+(n==0?"  ⚠ no observations yet":""),15,n==0?AMBER:DARK,n==0)); }
+                x.addView(tv(pa+": "+n+(n==0?"  ⚠ no observations yet":""),15,n==0?AMBER:DARK,n==0));
+                LinearLayout barBg=new LinearLayout(this); barBg.setBackground(round(Color.rgb(230,238,238),0,12)); barBg.setLayoutParams(new LinearLayout.LayoutParams(-1,22));
+                View bar=new View(this); bar.setBackground(round(n==0?Color.rgb(230,180,120):TEAL,0,12));
+                bar.setLayoutParams(new LinearLayout.LayoutParams(Math.max(24,Math.min(900,n*110)),22)); barBg.addView(bar); x.addView(barBg); }
             final JSONObject kk=k;
             x.addView(btn2("Share progress report with parent",v->shareText("Progress report — "+kk.optString("name"),progressReport(kk))));
             content.addView(x);
@@ -494,6 +559,7 @@ public class MainActivity extends Activity {
             c.addView(btn2("Parent daily summary",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Daily summary — "+k.optString("name"),parentSummary(k)); }));
             c.addView(btn2("Parent progress report (ECPLC)",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Progress report — "+k.optString("name"),progressReport(k)); }));
             c.addView(btn2("School / nursery transition report",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Transition report — "+k.optString("name"),transitionReport(k)); }));
+            c.addView(btn("Send parent app pack (diary, learning, invoice, notices)",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Neilson Care parent pack — "+k.optString("name"),parentPack(k)); }));
             c.addView(btn2("Health visitor / professional summary",v->{ JSONObject k=selectedChild(sp); if(k!=null) shareText("Professional summary — "+k.optString("name"),healthReport(k)); }));
             content.addView(c);
         }
@@ -553,7 +619,10 @@ public class MainActivity extends Activity {
         c.addView(btn("📷 Take photo for this child",v->{ JSONObject k=selectedChild(sp); if(k!=null) takePhoto(k); }));
         content.addView(c);
         for(int i=photos.length()-1;i>=0;i--){ JSONObject o=photos.optJSONObject(i); if(o==null)continue;
-            LinearLayout x=card(); x.addView(tv(o.optString("childName"),16,DARK,true));
+            LinearLayout x=card();
+            try{ File pf=new File(new File(getFilesDir(),"photos"),o.optString("file")); Bitmap bmp=BitmapFactory.decodeFile(pf.getAbsolutePath());
+                if(bmp!=null){ ImageView iv=new ImageView(this); iv.setImageBitmap(bmp); iv.setScaleType(ImageView.ScaleType.CENTER_CROP); iv.setLayoutParams(new LinearLayout.LayoutParams(-1,520)); x.addView(iv); } }catch(Exception ignored){}
+            x.addView(tv(o.optString("childName"),16,DARK,true));
             x.addView(tv(o.optString("at")+(o.optBoolean("shared")?"  •  shared":"  •  not shared yet"),14,DARK,false));
             final JSONObject oo=o;
             x.addView(btn2("Share to parent / chosen app",v->{
@@ -600,6 +669,84 @@ public class MainActivity extends Activity {
         +"Childcare Offer for Wales: eligible working parents of 3-4 year olds can get up to 30 hours a week of funded early education and childcare for 48 weeks a year. Apply through your local authority / Welsh Government Childcare Offer service.\n\n"
         +"Flying Start: free part-time childcare for 2-3 year olds in Flying Start areas, arranged through your local authority.\n\n"
         +"Funded hours are deducted on your invoice in this app so you can see chargeable hours clearly. Ask the childminder if you think you may be eligible; eligibility is decided by the local authority, not the setting.";
+    }
+
+
+    // ---------- Parent view: receives packs from childminder, no account, no server ----------
+    String parentPack(JSONObject k){
+        try{
+            JSONObject pack=new JSONObject();
+            pack.put("type","neilson-care-parent-pack"); pack.put("version",1);
+            pack.put("setting",setting.optString("name")); pack.put("childName",k.optString("name"));
+            pack.put("generated",df.format(new Date()));
+            pack.put("dailySummary",parentSummary(k));
+            pack.put("progress",progressReport(k));
+            pack.put("photoPolicy",photoPolicyNotice());
+            pack.put("safeguarding",safeguardingNotice());
+            pack.put("funding",fundingNotice());
+            JSONArray inv=new JSONArray();
+            for(int i=0;i<invoices.length();i++){ JSONObject o=invoices.optJSONObject(i); if(o!=null&&o.optString("childId").equals(k.optString("id"))) inv.put(invoiceText(o)+(o.optBoolean("paid")?"\nPAID":"\nUNPAID")); }
+            pack.put("invoices",inv);
+            JSONArray inc=new JSONArray();
+            for(int i=0;i<incidents.length();i++){ JSONObject o=incidents.optJSONObject(i); if(o!=null&&o.optString("childId").equals(k.optString("id"))) inc.put(o.optString("at")+" "+o.optString("type")+": "+o.optString("note")); }
+            pack.put("incidents",inc);
+            String code=android.util.Base64.encodeToString(pack.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
+            log("Parent pack created: "+k.optString("name"));
+            return "Hello "+k.optString("parentName")+",\n\nHere is "+k.optString("name")+"'s update from "+setting.optString("name")+".\n\n"
+                +"To view it properly: install Neilson Care Wales, tap 'I am a parent', and paste the code below.\n\n"
+                +"NEILSON-CARE-PACK:"+code+"\n\n"
+                +"Plain-text summary:\n"+parentSummary(k);
+        }catch(Exception e){ return parentSummary(k); }
+    }
+    void parentView(){
+        ScrollView sv=new ScrollView(this); LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(28,28,28,40); l.setBackgroundColor(BG); sv.addView(l);
+        l.addView(tv("🌈 Neilson Care — Parent view",24,DARK,true));
+        l.addView(tv("Your childminder sends you a parent pack by WhatsApp or email. Paste the whole message or just the code here. No account, nothing is uploaded anywhere.",16,DARK,false));
+        EditText code=field("Paste parent pack message / code here",""); code.setMinLines(4); l.addView(code);
+        LinearLayout out=new LinearLayout(this); out.setOrientation(LinearLayout.VERTICAL);
+        l.addView(btn("Open my child's update",v->{
+            String raw=code.getText().toString().trim();
+            int idx=raw.indexOf("NEILSON-CARE-PACK:");
+            String b64=idx>=0?raw.substring(idx+18).trim().split("\\s")[0]:raw;
+            try{
+                String json=new String(android.util.Base64.decode(b64,android.util.Base64.DEFAULT),"UTF-8");
+                JSONObject pack=new JSONObject(json);
+                if(!pack.optString("type").equals("neilson-care-parent-pack")){ toast("That code is not a Neilson Care parent pack"); return; }
+                prefs.edit().putString("parentPack",json).apply();
+                renderParentPack(out,pack);
+            }catch(Exception e){ toast("Could not read that pack — paste the full message from your childminder"); }
+        }));
+        l.addView(out);
+        String saved=prefs.getString("parentPack","");
+        if(!saved.isEmpty()){ try{ renderParentPack(out,new JSONObject(saved)); }catch(Exception ignored){} }
+        l.addView(btn2("Childminder sign-in",v->{ if(prefs.getString("pinHash","").isEmpty()) showSetPin(); else showPin(); }));
+        setContentView(sv);
+    }
+    void renderParentPack(LinearLayout out,JSONObject pack){
+        out.removeAllViews();
+        LinearLayout head=card(); head.addView(tv(pack.optString("childName"),22,DARK,true));
+        head.addView(tv("From "+pack.optString("setting")+"  •  "+pack.optString("generated"),14,GREY(),false)); out.addView(head);
+        String[][] sections={{"Today","dailySummary"},{"Learning progress","progress"},{"Invoices","invoices"},{"Accidents & incidents — please read","incidents"},{"Photos, phones & AI policy","photoPolicy"},{"Safeguarding, complaints & CIW","safeguarding"},{"Funded childcare","funding"}};
+        for(String[] sec:sections){
+            LinearLayout c=card(); c.addView(tv(sec[0],18,DARK,true));
+            if(sec[1].equals("invoices")||sec[1].equals("incidents")){
+                JSONArray a=pack.optJSONArray(sec[1]);
+                if(a==null||a.length()==0) c.addView(tv("Nothing recorded.",15,DARK,false));
+                else for(int i=0;i<a.length();i++) c.addView(tv(a.optString(i),15,DARK,false));
+            } else c.addView(tv(pack.optString(sec[1]),15,DARK,false));
+            out.addView(c);
+        }
+        LinearLayout consent=card(); consent.addView(tv("Your consents — reply to your childminder",18,DARK,true));
+        CheckBox cp=check("Photos shared to me in parent updates",true); consent.addView(cp);
+        CheckBox cd=check("Photos on setting display",false); consent.addView(cd);
+        CheckBox cs=check("Photos on social media / website",false); consent.addView(cs);
+        CheckBox co=check("Outings / trips",true); consent.addView(co);
+        CheckBox cm=check("Emergency medical treatment",true); consent.addView(cm);
+        consent.addView(btn("Send my consent choices to childminder",v->shareText("Consents — "+pack.optString("childName"),
+            "CONSENT UPDATE\nChild: "+pack.optString("childName")+"\nParent-feed photos: "+yn(cp.isChecked())+"\nDisplay: "+yn(cd.isChecked())+"\nSocial media: "+yn(cs.isChecked())+"\nOutings: "+yn(co.isChecked())+"\nEmergency medical: "+yn(cm.isChecked())+"\nDate: "+df.format(new Date()))));
+        consent.addView(btn2("I have read the accident/incident records",v->shareText("Incident acknowledgement — "+pack.optString("childName"),
+            "I have read the accident/incident records for "+pack.optString("childName")+" in the update dated "+pack.optString("generated")+".\nAcknowledged: "+df.format(new Date()))));
+        out.addView(consent);
     }
 
 }
