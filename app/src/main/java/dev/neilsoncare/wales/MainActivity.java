@@ -9,6 +9,10 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import java.io.File;
 import android.graphics.BitmapFactory;
+import android.webkit.WebView;
+import android.print.PrintManager;
+import android.print.PrintAttributes;
+import java.io.ByteArrayOutputStream;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
@@ -18,7 +22,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Neilson Care Wales v3.1.0
+ * Neilson Care Wales v3.3.0
  * Wales childminder compliance records. Offline-first: no INTERNET permission,
  * all records stay in app-private storage on the childminder's device.
  * Aligned to: Child Minding and Day Care (Wales) Regulations 2010 Reg 30/Schedule 3,
@@ -28,7 +32,7 @@ import java.util.*;
  */
 public class MainActivity extends Activity {
     SharedPreferences prefs;
-    JSONArray children, register, diary, incidents, audit, observations, invoices, expenses, visitors, photos;
+    JSONArray children, register, diary, incidents, audit, observations, invoices, expenses, visitors, photos, signatures;
     String pendingPhotoFile="", pendingPhotoChildId="", pendingPhotoChildName="";
     JSONObject setting, policies;
     LinearLayout root, content;
@@ -58,15 +62,16 @@ public class MainActivity extends Activity {
             expenses = new JSONArray(prefs.getString("expenses","[]"));
             visitors = new JSONArray(prefs.getString("visitors","[]"));
             photos = new JSONArray(prefs.getString("photos","[]"));
+            signatures = new JSONArray(prefs.getString("signatures","[]"));
             setting = new JSONObject(prefs.getString("setting","{}"));
             policies = new JSONObject(prefs.getString("policies","{}"));
             welsh = prefs.getBoolean("welsh", false);
-        }catch(Exception e){ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); setting=new JSONObject(); policies=new JSONObject(); }
+        }catch(Exception e){ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); signatures=new JSONArray(); setting=new JSONObject(); policies=new JSONObject(); }
     }
     void save(){
         prefs.edit().putString("children",children.toString()).putString("register",register.toString())
             .putString("diary",diary.toString()).putString("incidents",incidents.toString())
-            .putString("audit",audit.toString()).putString("observations",observations.toString()).putString("invoices",invoices.toString()).putString("expenses",expenses.toString()).putString("visitors",visitors.toString()).putString("photos",photos.toString()).putString("setting",setting.toString())
+            .putString("audit",audit.toString()).putString("observations",observations.toString()).putString("invoices",invoices.toString()).putString("expenses",expenses.toString()).putString("visitors",visitors.toString()).putString("photos",photos.toString()).putString("signatures",signatures.toString()).putString("setting",setting.toString())
             .putString("policies",policies.toString()).putBoolean("welsh",welsh).apply();
     }
     void log(String action){ try{ JSONObject o=new JSONObject(); o.put("at",df.format(new Date())); o.put("action",action); audit.put(o); }catch(Exception ignored){} save(); }
@@ -440,7 +445,7 @@ public class MainActivity extends Activity {
         content.addView(btn("Share / print CIW export",v->shareText("CIW records export — "+setting.optString("name"),ciwReport())));
         LinearLayout c=card(); c.addView(tv("Preview",17,DARK,true)); TextView pre=tv(ciwReport(),12,DARK,false); pre.setTypeface(Typeface.MONOSPACE); c.addView(pre); content.addView(c);
         content.addView(btn2("Add demo child (for testing only)",v->{ try{ JSONObject k=new JSONObject(); k.put("id",UUID.randomUUID().toString()); k.put("name","Demo Child"); k.put("dob","2023-05-01"); k.put("sex","Female"); k.put("address","1 Demo Street, Barry"); k.put("parentName","Demo Parent"); k.put("parentAddress","1 Demo Street, Barry"); k.put("parentPhone","07000000000"); k.put("gp","Demo GP Surgery, Barry"); k.put("allergies","None"); k.put("dietary","None"); k.put("health","None"); k.put("collectors","Demo Grandparent"); k.put("consentPhoto",true); k.put("consentDisplay",false); k.put("consentSocial",false); k.put("consentOutings",true); k.put("consentMedical",true); k.put("consentsRecordedAt",df.format(new Date())); children.put(k);}catch(Exception ignored){} log("Demo child added"); shell(); }));
-        content.addView(btn2("Erase ALL records on this device",v->confirm("Erase ALL children, register, diary, incidents and audit records? This cannot be undone and may breach retention duties.",()->{ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); policies=new JSONObject(); save(); toast("All records erased"); shell(); })));
+        content.addView(btn2("Erase ALL records on this device",v->confirm("Erase ALL children, register, diary, incidents and audit records? This cannot be undone and may breach retention duties.",()->{ children=new JSONArray(); register=new JSONArray(); diary=new JSONArray(); incidents=new JSONArray(); audit=new JSONArray(); observations=new JSONArray(); invoices=new JSONArray(); expenses=new JSONArray(); visitors=new JSONArray(); photos=new JSONArray(); signatures=new JSONArray(); policies=new JSONObject(); save(); toast("All records erased"); shell(); })));
     }
 
     String expiryWarnings(){
@@ -547,6 +552,21 @@ public class MainActivity extends Activity {
         content.addView(tv("Send a report to whoever needs it",20,DARK,true));
         content.addView(tv("Pick the report, then share by email, WhatsApp or print. Only send a child's report to their parent or a professional with a lawful reason and, where needed, parental consent. Council returns here are anonymised counts only.",14,AMBER,true));
         content.addView(btn("CIW inspection export (all records)",v->shareText("CIW records export — "+setting.optString("name"),ciwReport())));
+        content.addView(btn2("🖨 Print hard copy: CIW records",v->printText("CIW records — "+setting.optString("name"),ciwReport())));
+        content.addView(btn2("✍ Childminder sign a document",v->signAndShare("Signed by childminder — "+setting.optString("name"),"I confirm these records are true and complete to the best of my knowledge.\nSetting: "+setting.optString("name")+"\nCIW: "+setting.optString("ciw"))));
+        LinearLayout imp=card(); imp.addView(tv("Parent signed reply — paste it here",18,DARK,true));
+        imp.addView(tv("Paste a parent's signed consent or acknowledgement message. It is stored in signed records and audit-logged. No paper needed.",14,DARK,false));
+        EditText impBox=field("Paste signed reply from parent",""); impBox.setMinLines(3); imp.addView(impBox);
+        imp.addView(btn("Save signed reply",v->{ String raw=impBox.getText().toString().trim(); if(raw.isEmpty()){toast("Paste the parent reply first");return;}
+            try{ JSONObject o=new JSONObject(); o.put("title","Parent signed reply"); o.put("signer","(from message)"); o.put("at",df.format(new Date())); o.put("document",raw); signatures.put(o);}catch(Exception ignored){}
+            log("Parent signed reply saved"); toast("Saved to signed records"); shell(); }));
+        if(signatures.length()>0){ imp.addView(tv("Signed records ("+signatures.length()+")",16,DARK,true));
+            for(int i=signatures.length()-1;i>=0;i--){ JSONObject o=signatures.optJSONObject(i); if(o==null)continue;
+                imp.addView(tv("✍ "+o.optString("title")+" — "+o.optString("signer")+" — "+o.optString("at"),14,DARK,false));
+                final JSONObject oo=o;
+                imp.addView(btn2("🖨 Print this signed record",v->printText(oo.optString("title"),oo.optString("document")+"\n\nDigitally signed by: "+oo.optString("signer")+"\nDate/time: "+oo.optString("at"))));
+            } }
+        content.addView(imp);
         content.addView(tv("Government \u2192 parents: notices she must give families",18,DARK,true));
         content.addView(btn2("Parent notice: photos, phones & AI policy + consent request",v->shareText("Photo, phone and AI policy — "+setting.optString("name"),photoPolicyNotice())));
         content.addView(btn2("Parent notice: safeguarding, complaints & CIW information",v->shareText("Safeguarding and complaints information — "+setting.optString("name"),safeguardingNotice())));
@@ -725,6 +745,7 @@ public class MainActivity extends Activity {
     void renderParentPack(LinearLayout out,JSONObject pack){
         out.removeAllViews();
         LinearLayout head=card(); head.addView(tv(pack.optString("childName"),22,DARK,true));
+        head.addView(btn2("🖨 Print hard copy of this update",v->printText("Update — "+pack.optString("childName"),pack.optString("dailySummary")+"\n\n"+pack.optString("progress"))));
         head.addView(tv("From "+pack.optString("setting")+"  •  "+pack.optString("generated"),14,GREY(),false)); out.addView(head);
         String[][] sections={{"Today","dailySummary"},{"Learning progress","progress"},{"Invoices","invoices"},{"Accidents & incidents — please read","incidents"},{"Photos, phones & AI policy","photoPolicy"},{"Safeguarding, complaints & CIW","safeguarding"},{"Funded childcare","funding"}};
         for(String[] sec:sections){
@@ -742,11 +763,63 @@ public class MainActivity extends Activity {
         CheckBox cs=check("Photos on social media / website",false); consent.addView(cs);
         CheckBox co=check("Outings / trips",true); consent.addView(co);
         CheckBox cm=check("Emergency medical treatment",true); consent.addView(cm);
-        consent.addView(btn("Send my consent choices to childminder",v->shareText("Consents — "+pack.optString("childName"),
+        consent.addView(btn("✍ Sign and send my consent choices",v->signAndShare("Parent consent — "+pack.optString("childName"),"CONSENT UPDATE\nChild: "+pack.optString("childName")+"\nParent-feed photos: "+yn(cp.isChecked())+"\nDisplay: "+yn(cd.isChecked())+"\nSocial media: "+yn(cs.isChecked())+"\nOutings: "+yn(co.isChecked())+"\nEmergency medical: "+yn(cm.isChecked()))));
+        consent.addView(btn2("Send without signature",v->shareText("Consents — "+pack.optString("childName"),
             "CONSENT UPDATE\nChild: "+pack.optString("childName")+"\nParent-feed photos: "+yn(cp.isChecked())+"\nDisplay: "+yn(cd.isChecked())+"\nSocial media: "+yn(cs.isChecked())+"\nOutings: "+yn(co.isChecked())+"\nEmergency medical: "+yn(cm.isChecked())+"\nDate: "+df.format(new Date()))));
-        consent.addView(btn2("I have read the accident/incident records",v->shareText("Incident acknowledgement — "+pack.optString("childName"),
+        consent.addView(btn("✍ Sign: I have read the accident/incident records",v->signAndShare("Incident acknowledgement — "+pack.optString("childName"),"I have read the accident/incident records for "+pack.optString("childName")+" in the update dated "+pack.optString("generated")+".")));
+        consent.addView(btn2("Acknowledge without signature",v->shareText("Incident acknowledgement — "+pack.optString("childName"),
             "I have read the accident/incident records for "+pack.optString("childName")+" in the update dated "+pack.optString("generated")+".\nAcknowledged: "+df.format(new Date()))));
         out.addView(consent);
+    }
+
+
+    // ---------- Digital signatures + printing: less paper, hard copy when wanted ----------
+    static class SignatureView extends View {
+        android.graphics.Path path=new android.graphics.Path(); Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean drawn=false;
+        SignatureView(android.content.Context c){ super(c); paint.setColor(Color.rgb(18,38,48)); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(7); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND); setBackgroundColor(Color.WHITE); }
+        @Override protected void onDraw(Canvas c){ super.onDraw(c); Paint line=new Paint(); line.setColor(Color.rgb(200,215,215)); line.setStrokeWidth(2); c.drawLine(30,getHeight()-60,getWidth()-30,getHeight()-60,line); c.drawPath(path,paint); }
+        @Override public boolean onTouchEvent(MotionEvent e){ float x=e.getX(),y=e.getY();
+            if(e.getAction()==MotionEvent.ACTION_DOWN){ path.moveTo(x,y); drawn=true; }
+            else if(e.getAction()==MotionEvent.ACTION_MOVE){ path.lineTo(x,y); }
+            invalidate(); return true; }
+        void clear(){ path.reset(); drawn=false; invalidate(); }
+        String toBase64(){ Bitmap bmp=Bitmap.createBitmap(Math.max(1,getWidth()),Math.max(1,getHeight()),Bitmap.Config.ARGB_8888); Canvas c=new Canvas(bmp); draw(c);
+            ByteArrayOutputStream out=new ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.PNG,100,out);
+            return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP); }
+    }
+    void signAndShare(String title,String documentText){
+        LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(36,36,36,36); l.setBackgroundColor(BG);
+        l.addView(tv("✍ Sign here",24,DARK,true));
+        l.addView(tv(documentText,16,DARK,false));
+        EditText signer=field("Your full name (typed name + signature = digital signature)",""); l.addView(signer);
+        SignatureView sig=new SignatureView(this); sig.setLayoutParams(new LinearLayout.LayoutParams(-1,420)); l.addView(sig);
+        l.addView(btn2("Clear signature",v->sig.clear()));
+        l.addView(btn("Sign and send back",v->{
+            String name=signer.getText().toString().trim();
+            if(name.isEmpty()){ toast("Type your full name first"); return; }
+            if(!sig.drawn){ toast("Draw your signature in the box"); return; }
+            String when=df.format(new Date());
+            String signedDoc=documentText+"\n\nDigitally signed by: "+name+"\nDate/time: "+when+"\nSignature image (base64 PNG) attached in signed pack below.";
+            try{ JSONObject o=new JSONObject(); o.put("title",title); o.put("signer",name); o.put("at",when); o.put("document",documentText); o.put("signaturePngBase64",sig.toBase64()); signatures.put(o);}catch(Exception ignored){}
+            log("Digitally signed: "+title+" by "+name); save();
+            shareText(title,signedDoc+"\n\nNEILSON-CARE-SIGNED:"+android.util.Base64.encodeToString(signedDoc.getBytes(),android.util.Base64.NO_WRAP));
+            shell();
+        }));
+        l.addView(btn2("🖨 Print hard copy instead",v->printText(title,documentText+"\n\nSigned: ______________________   Date: __________")));
+        l.addView(btn2("Cancel",v->shell()));
+        ScrollView sv=new ScrollView(this); sv.addView(l); setContentView(sv);
+    }
+    void printText(String title,String text){
+        try{
+            WebView wv=new WebView(this);
+            String html="<html><head><meta charset='utf-8'><style>body{font-family:sans-serif;padding:32px;color:#122630}h1{color:#00696e}pre{white-space:pre-wrap;font-family:sans-serif;font-size:14px;line-height:1.5}</style></head><body><h1>"
+                +android.text.TextUtils.htmlEncode(title)+"</h1><pre>"+android.text.TextUtils.htmlEncode(text)+"</pre><p><i>Neilson Care Wales — printed "+df.format(new Date())+"</i></p></body></html>";
+            wv.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+            PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);
+            pm.print(title,wv.createPrintDocumentAdapter(title),new PrintAttributes.Builder().build());
+            log("Printed hard copy: "+title);
+        }catch(Exception e){ toast("Printing not available on this device — use Share instead"); }
     }
 
 }

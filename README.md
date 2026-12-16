@@ -1,4 +1,4 @@
-# Neilson Care Wales
+# Neilson Care Wales 3.3.0
 Standalone Wales childminder all-in-one app. Nothing to do with Sentinel.
 Package: dev.neilsoncare.wales | Android 8.0+ (minSdk 26) | No INTERNET permission; records stay on device, sharing via Android share sheet (email/WhatsApp/print).
 v1.3.0 adds government-to-parent notices (photo/AI policy + consent, safeguarding/complaints/CIW, funded childcare) alongside childminder-to-government returns. v1.2.0 adds in-app consent-gated photos stored app-private (never gallery/AI), audit-logged, share-to-parent and delete. v1.1.0 adds: ECPLC learning journal (5 developmental pathways, coverage, wow moments, progress reports), invoices with funded-hours deduction, expenses, visitor book, DBS/first-aid/safeguarding expiry warnings, and a Reports tab (CIW export, anonymised council/FIS vacancy return, parent summary/progress, school transition, health visitor summary).
