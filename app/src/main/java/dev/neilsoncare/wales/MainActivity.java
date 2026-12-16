@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Neilson Care Wales v3.3.0
+ * CwtchNest v3.3.0
  * Wales childminder compliance records. Offline-first: no INTERNET permission,
  * all records stay in app-private storage on the childminder's device.
  * Aligned to: Child Minding and Day Care (Wales) Regulations 2010 Reg 30/Schedule 3,
@@ -128,8 +128,8 @@ public class MainActivity extends Activity {
     void shell(){
         root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(BG);
         LinearLayout head=new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL); GradientDrawable hg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(0,77,84),Color.rgb(0,128,128)}); head.setBackground(hg); head.setPadding(32,34,32,24);
-        head.addView(tv("🌈 Neilson Care Wales",26,Color.WHITE,true));
-        head.addView(tv(t("The only tool a Wales childminder needs","Yr unig offeryn sydd ei angen ar warchodwr plant yng Nghymru"),14,Color.rgb(190,220,220),false));
+        head.addView(tv("🌈 CwtchNest",26,Color.WHITE,true));
+        head.addView(tv(t("by Neilson Labs — the only tool a Wales childminder needs","Yr unig offeryn sydd ei angen ar warchodwr plant yng Nghymru"),14,Color.rgb(190,220,220),false));
         root.addView(head);
         ScrollView sv=new ScrollView(this); content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(24,16,24,40); sv.addView(content);
         root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
 
     void showSetPin(){
         LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(36,60,36,36); l.setBackgroundColor(BG);
-        l.addView(tv("Neilson Care Wales",26,DARK,true));
+        l.addView(tv("CwtchNest",26,DARK,true));
         l.addView(tv("Set a 4–8 digit PIN. Records stay on this device only — this app has no internet access in v1. Keep the device locked and backed up securely; records must be available for CIW inspection and kept at least 3 years after a child last attends.",16,DARK,false));
         EditText pin=field("New PIN",""); pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD); l.addView(pin);
         EditText pin2=field("Confirm PIN",""); pin2.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD); l.addView(pin2);
@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
     }
     void showPin(){
         LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(36,60,36,36); l.setBackgroundColor(BG);
-        l.addView(tv("Neilson Care Wales",26,DARK,true));
+        l.addView(tv("CwtchNest",26,DARK,true));
         l.addView(tv("Enter PIN to open child records.",16,DARK,false));
         EditText pin=field("PIN",""); pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD); l.addView(pin);
         l.addView(btn2("I am a parent — open parent view",v->parentView()));
@@ -713,14 +713,14 @@ public class MainActivity extends Activity {
             String code=android.util.Base64.encodeToString(pack.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
             log("Parent pack created: "+k.optString("name"));
             return "Hello "+k.optString("parentName")+",\n\nHere is "+k.optString("name")+"'s update from "+setting.optString("name")+".\n\n"
-                +"To view it properly: install Neilson Care Wales, tap 'I am a parent', and paste the code below.\n\n"
+                +"To view it properly: install CwtchNest by Neilson Labs, tap 'I am a parent', and paste the code below.\n\n"
                 +"NEILSON-CARE-PACK:"+code+"\n\n"
                 +"Plain-text summary:\n"+parentSummary(k);
         }catch(Exception e){ return parentSummary(k); }
     }
     void parentView(){
         ScrollView sv=new ScrollView(this); LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(28,28,28,40); l.setBackgroundColor(BG); sv.addView(l);
-        l.addView(tv("🌈 Neilson Care — Parent view",24,DARK,true));
+        l.addView(tv("🌈 CwtchNest — Parent view",24,DARK,true));
         l.addView(tv("Your childminder sends you a parent pack by WhatsApp or email. Paste the whole message or just the code here. No account, nothing is uploaded anywhere.",16,DARK,false));
         EditText code=field("Paste parent pack message / code here",""); code.setMinLines(4); l.addView(code);
         LinearLayout out=new LinearLayout(this); out.setOrientation(LinearLayout.VERTICAL);
@@ -814,7 +814,7 @@ public class MainActivity extends Activity {
         try{
             WebView wv=new WebView(this);
             String html="<html><head><meta charset='utf-8'><style>body{font-family:sans-serif;padding:32px;color:#122630}h1{color:#00696e}pre{white-space:pre-wrap;font-family:sans-serif;font-size:14px;line-height:1.5}</style></head><body><h1>"
-                +android.text.TextUtils.htmlEncode(title)+"</h1><pre>"+android.text.TextUtils.htmlEncode(text)+"</pre><p><i>Neilson Care Wales — printed "+df.format(new Date())+"</i></p></body></html>";
+                +android.text.TextUtils.htmlEncode(title)+"</h1><pre>"+android.text.TextUtils.htmlEncode(text)+"</pre><p><i>CwtchNest — printed "+df.format(new Date())+"</i></p></body></html>";
             wv.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
             PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);
             pm.print(title,wv.createPrintDocumentAdapter(title),new PrintAttributes.Builder().build());

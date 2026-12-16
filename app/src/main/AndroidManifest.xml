@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.neilsoncare.wales" android:versionCode="9" android:versionName="3.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.neilsoncare.wales" android:versionCode="10" android:versionName="3.4.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <!-- No INTERNET permission by design: child records stay on the childminder's device in v1. -->
-    <application android:label="Neilson Care Wales" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
+    <application android:label="CwtchNest" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

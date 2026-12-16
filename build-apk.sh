@@ -12,8 +12,8 @@ $BT/d8 --lib $AJAR --output build build/classes/dev/neilsoncare/wales/*.class
 cd build && zip -q unsigned.apk classes.dex && cd ..
 $BT/zipalign -f -p 4 build/unsigned.apk build/aligned.apk
 mkdir -p ~/workspace/your_files
-$BT/apksigner sign --ks neilson-care.keystore --ks-pass pass:neilsoncare --key-pass pass:neilsoncare --out ~/workspace/your_files/NeilsonCareWales-$VER.apk build/aligned.apk
-$BT/apksigner verify ~/workspace/your_files/NeilsonCareWales-$VER.apk && echo SIGNATURE_OK
-$BT/aapt dump badging ~/workspace/your_files/NeilsonCareWales-$VER.apk | head -5
-echo PERMISSIONS:; $BT/aapt dump permissions ~/workspace/your_files/NeilsonCareWales-$VER.apk
-ls -lh ~/workspace/your_files/NeilsonCareWales-$VER.apk; sha256sum ~/workspace/your_files/NeilsonCareWales-$VER.apk
+$BT/apksigner sign --ks neilson-care.keystore --ks-pass pass:neilsoncare --key-pass pass:neilsoncare --out ~/workspace/your_files/CwtchNest-$VER.apk build/aligned.apk
+$BT/apksigner verify ~/workspace/your_files/CwtchNest-$VER.apk && echo SIGNATURE_OK
+$BT/aapt dump badging ~/workspace/your_files/CwtchNest-$VER.apk | head -5
+echo PERMISSIONS:; $BT/aapt dump permissions ~/workspace/your_files/CwtchNest-$VER.apk
+ls -lh ~/workspace/your_files/CwtchNest-$VER.apk; sha256sum ~/workspace/your_files/CwtchNest-$VER.apk

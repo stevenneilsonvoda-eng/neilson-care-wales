@@ -1,4 +1,4 @@
-# Building Neilson Care Wales
+# Building CwtchNest
 Android 8.0+ (minSdk 26), targetSdk 34, no third-party dependencies, no INTERNET permission.
 Manual build used for 1.0.0 (JDK 17 + Android SDK build-tools 34.0.0):
 1. aapt2 link -I android.jar --manifest app/src/main/AndroidManifest.xml --java build/gen -o build/unsigned.apk
