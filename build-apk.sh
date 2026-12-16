@@ -5,7 +5,8 @@ SDK=$HOME/workspace/tools/android-sdk; BT=$SDK/build-tools/34.0.0; AJAR=$SDK/pla
 cd "$(dirname "$0")"
 VER=$(grep -o 'android:versionName="[^"]*"' app/src/main/AndroidManifest.xml | cut -d'"' -f2)
 rm -rf build && mkdir -p build/classes build/gen
-$BT/aapt2 link -I $AJAR --manifest app/src/main/AndroidManifest.xml --java build/gen -o build/unsigned.apk
+$BT/aapt2 compile --dir app/src/main/res -o build/res.zip
+$BT/aapt2 link -I $AJAR --manifest app/src/main/AndroidManifest.xml --java build/gen -o build/unsigned.apk build/res.zip
 javac -encoding UTF-8 -source 17 -target 17 -cp $AJAR -d build/classes $(find app/src/main/java build/gen -name '*.java')
 $BT/d8 --lib $AJAR --output build build/classes/dev/neilsoncare/wales/*.class
 cd build && zip -q unsigned.apk classes.dex && cd ..

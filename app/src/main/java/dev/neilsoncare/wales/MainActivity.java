@@ -3,6 +3,7 @@ package dev.neilsoncare.wales;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -16,7 +17,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Neilson Care Wales v1.3.0
+ * Neilson Care Wales v2.0.0
  * Wales childminder compliance records. Offline-first: no INTERNET permission,
  * all records stay in app-private storage on the childminder's device.
  * Aligned to: Child Minding and Day Care (Wales) Regulations 2010 Reg 30/Schedule 3,
@@ -72,23 +73,24 @@ public class MainActivity extends Activity {
 
     // ---------- UI helpers ----------
     TextView tv(String s,int size,int color,boolean bold){ TextView v=new TextView(this); v.setText(s); v.setTextSize(size); v.setTextColor(color); if(bold) v.setTypeface(Typeface.DEFAULT_BOLD); v.setPadding(0,6,0,6); return v; }
-    Button btn(String s, View.OnClickListener l){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setBackgroundColor(TEAL); b.setPadding(18,12,18,12); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,8,0,8); b.setLayoutParams(p); b.setOnClickListener(l); return b; }
-    Button btn2(String s, View.OnClickListener l){ Button b=btn(s,l); b.setBackgroundColor(DARK); return b; }
-    EditText field(String hint,String val){ EditText e=new EditText(this); e.setHint(hint); e.setText(val==null?"":val); e.setSingleLine(false); e.setPadding(16,14,16,14); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,6,0,6); e.setLayoutParams(p); return e; }
+    GradientDrawable round(int fill,int stroke,float r){ GradientDrawable g=new GradientDrawable(); g.setColor(fill); g.setCornerRadius(r); if(stroke!=0) g.setStroke(2,stroke); return g; }
+    Button btn(String s, View.OnClickListener l){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(17); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); b.setBackground(round(TEAL,0,36)); b.setPadding(22,20,22,20); b.setMinHeight(150); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,8,0,8); b.setLayoutParams(p); b.setOnClickListener(l); return b; }
+    Button btn2(String s, View.OnClickListener l){ Button b=btn(s,l); b.setBackground(round(Color.WHITE,Color.rgb(190,210,210),36)); b.setTextColor(DARK); return b; }
+    EditText field(String hint,String val){ EditText e=new EditText(this); e.setHint(hint); e.setText(val==null?"":val); e.setTextSize(17); e.setSingleLine(false); e.setBackground(round(Color.rgb(248,250,250),Color.rgb(190,210,210),24)); e.setPadding(24,20,24,20); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,6,0,6); e.setLayoutParams(p); return e; }
     CheckBox check(String s,boolean v){ CheckBox c=new CheckBox(this); c.setText(s); c.setChecked(v); c.setTextSize(16); c.setPadding(0,8,0,8); return c; }
-    LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setBackgroundColor(Color.WHITE); c.setPadding(24,18,24,18); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,10,0,10); c.setLayoutParams(p); return c; }
+    LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setBackground(round(Color.WHITE,Color.rgb(225,235,235),32)); c.setElevation(4); c.setPadding(30,24,30,24); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,10,0,10); c.setLayoutParams(p); return c; }
     void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
     void shell(){
         root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(BG);
-        LinearLayout head=new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL); head.setBackgroundColor(DARK); head.setPadding(28,26,28,18);
-        head.addView(tv("Neilson Care Wales",24,Color.WHITE,true));
-        head.addView(tv(t("Childminder compliance records — Wales (CIW)","Cofnodion cydymffurfio gwarchodwyr plant — Cymru (AGC)"),14,Color.rgb(190,220,220),false));
+        LinearLayout head=new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL); GradientDrawable hg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(0,77,84),Color.rgb(0,128,128)}); head.setBackground(hg); head.setPadding(32,34,32,24);
+        head.addView(tv("🌈 Neilson Care Wales",26,Color.WHITE,true));
+        head.addView(tv(t("The only tool a Wales childminder needs","Yr unig offeryn sydd ei angen ar warchodwr plant yng Nghymru"),14,Color.rgb(190,220,220),false));
         root.addView(head);
         HorizontalScrollView hs=new HorizontalScrollView(this);
         LinearLayout tabs=new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); tabs.setPadding(10,10,10,10);
         String[][] names={{"Home",t("Home","Hafan")},{"Register",t("Register","Cofrestr")},{"Children",t("Children","Plant")},{"Diary",t("Diary","Dyddiadur")},{"Learning",t("Learning","Dysgu")},{"Photos",t("Photos","Lluniau")},{"Money",t("Money","Arian")},{"Reports",t("Reports","Adroddiadau")},{"Incidents",t("Incidents","Digwyddiadau")},{"Compliance",t("Compliance","Cydymffurfio")},{"Export",t("CIW Export","Allforio AGC")}};
-        for(String[] n:names){ Button b=new Button(this); b.setText(n[1]); b.setAllCaps(false); b.setTextColor(tab.equals(n[0])?Color.WHITE:DARK); b.setBackgroundColor(tab.equals(n[0])?TEAL:Color.rgb(220,232,232)); final String key=n[0]; b.setOnClickListener(v->{tab=key; shell();}); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.setMargins(5,0,5,0); b.setLayoutParams(p); tabs.addView(b); }
+        for(String[] n:names){ Button b=new Button(this); b.setText(n[1]); b.setAllCaps(false); b.setTextColor(tab.equals(n[0])?Color.WHITE:DARK); b.setBackground(round(tab.equals(n[0])?TEAL:Color.WHITE,Color.rgb(190,210,210),40)); b.setTextSize(16); b.setPadding(28,14,28,14); final String key=n[0]; b.setOnClickListener(v->{tab=key; shell();}); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.setMargins(5,0,5,0); b.setLayoutParams(p); tabs.addView(b); }
         hs.addView(tabs); root.addView(hs);
         ScrollView sv=new ScrollView(this); content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(24,12,24,40); sv.addView(content);
         root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
@@ -118,6 +120,26 @@ public class MainActivity extends Activity {
     // ---------- Home ----------
     int presentCount(){ int n=0; String today=dayf.format(new Date()); for(int i=0;i<register.length();i++){ JSONObject r=register.optJSONObject(i); if(r!=null && r.optString("date").equals(today) && r.optString("out").isEmpty()) n++; } return n; }
     void home(){
+        if(children.length()==0){
+            LinearLayout st=card(); st.addView(tv("👋 Start here — 3 easy steps",21,DARK,true));
+            st.addView(tv("1. Add your setting details below.\n2. Tap Children and add each child with parent consents.\n3. Use Register each morning, Photos and Diary during the day. Reports sends everything to parents, CIW or council.",16,DARK,false));
+            st.addView(btn("➕ Add your first child",v->{tab="Children"; shell();}));
+            content.addView(st);
+        }
+        LinearLayout q=card(); q.addView(tv("Quick actions",20,DARK,true));
+        LinearLayout row1=new LinearLayout(this); row1.setOrientation(LinearLayout.HORIZONTAL);
+        Button qa=btn("✅ Register",v->{tab="Register"; shell();}); qa.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        Button qb=btn("📷 Photo",v->{tab="Photos"; shell();}); qb.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        row1.addView(qa); row1.addView(qb); q.addView(row1);
+        LinearLayout row2=new LinearLayout(this); row2.setOrientation(LinearLayout.HORIZONTAL);
+        Button qc=btn("📖 Diary",v->{tab="Diary"; shell();}); qc.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        Button qd=btn("🌱 Learning",v->{tab="Learning"; shell();}); qd.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        row2.addView(qc); row2.addView(qd); q.addView(row2);
+        LinearLayout row3=new LinearLayout(this); row3.setOrientation(LinearLayout.HORIZONTAL);
+        Button qe=btn("💷 Invoice",v->{tab="Money"; shell();}); qe.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        Button qf=btn("📤 Reports",v->{tab="Reports"; shell();}); qf.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        row3.addView(qe); row3.addView(qf); q.addView(row3);
+        content.addView(q);
         LinearLayout c=card();
         c.addView(tv(t("Today","Heddiw")+" — "+dayf.format(new Date()),20,DARK,true));
         c.addView(tv(t("Children present now: ","Plant yn bresennol nawr: ")+presentCount()+"   •   "+t("Children on roll: ","Plant ar y gofrestr: ")+children.length(),17,DARK,false));
